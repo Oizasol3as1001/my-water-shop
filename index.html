@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบบันทึกยอดขายร้านน้ำ - แยกหมวดหมู่สมบูรณ์</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        h1, h2, h3 {
+            text-align: center;
+            color: #2c3e50;
+            margin-top: 10px;
+        }
+
+        /* 💾 โซนปุ่มรับ-ส่งข้อมูลข้ามเครื่อง */
+        .sync-box {
+            background-color: #e8f4f8;
+            border: 2px dashed #3498db;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+        .sync-title {
+            font-weight: bold;
+            color: #2980b9;
+            font-size: 15px;
+            margin: 0;
+        }
+        .sync-buttons {
+            display: flex;
+            gap: 10px;
+            width: 100%;
+            justify-content: center;
+        }
+        .btn-export { background-color: #9b59b6; color: white; border: none; padding: 12px 20px; border-radius: 6px; font-weight: bold; font-size: 15px; cursor: pointer; flex: 1; max-width: 250px; }
+        .btn-import { background-color: #34495e; color: white; border: none; padding: 12px 20px; border-radius: 6px; font-weight: bold; font-size: 15px; cursor: pointer; flex: 1; max-width: 250px; }
+        .btn-export:hover { background-color: #8e44ad; }
+        .btn-import:hover { background-color: #2c3e50; }
+
+        /* หัวข้อหมวดหมู่ใหญ่ */
+        .category-block {
+            background: #fdfefe;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 25px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+        }
+        .category-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: #2c3e50;
+            margin-top: 0;
+            margin-bottom: 12px;
+            padding-bottom: 6px;
+            border-bottom: 3px solid #3498db;
+            display: inline-block;
+        }
+
+        /* โซนปุ่มเมนู */
+        .menu-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 12px;
+        }
+        .menu-btn {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 18px 8px;
+            font-size: 15px;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+            text-align: center;
+        }
+        .menu-btn:hover { background-color: #2980b9; transform: translateY(-2px); }
+        .menu-btn span { display: block; font-size: 12px; font-weight: normal; margin-top: 5px; opacity: 0.9; }
+        
+        /* สไตล์ของ Popup (Modal) */
+        .modal {
+            display: none; 
+            position: fixed; 
+            z-index: 1000; 
+            left: 0; top: 0;
+            width: 100%; height: 100%;
+            background-color: rgba(0,0,0,0.5); 
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-content {
+            background-color: white;
+            padding: 25px;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 450px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            animation: fadeIn 0.2s ease-out;
+        }
+        @keyframes fadeIn {
+            from { transform: scale(0.9); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+        .modal-header {
+            font-size: 20px;
+            font-weight: bold;
+            color: #2c3e50;
+            margin-bottom: 15px;
+            text-align: center;
+            border-bottom: 2px solid #f4f7f6;
+            padding-bottom: 10px;
+        }
+        
+        /* กล่องเลือกตัวเลือกใน Popup */
+        .modal-section-title {
+            margin: 10px 0 5px 0;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+        .modal-list-box {
+            background: #f8f9fa;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            max-height: 150px;
+            overflow-y: auto;
+            border: 1px solid #e2e8f0;
+        }
+        .selection-item {
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+            cursor: pointer;
+            padding: 4px;
+            border-radius: 4px;
+        }
+        .selection-item:hover { background-color: #edf2f7; }
+        .selection-item input { transform: scale(1.2); }
+
+        /* ตัวปรับจำนวนใน Popup */
+        .modal-qty-section {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            margin: 15px 0;
+        }
+        .qty-btn {
+            background-color: #7f8c8d;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            font-size: 18px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        .qty-input {
+            width: 60px;
+            text-align: center;
+            font-size: 20px;
+            font-weight: bold;
+            padding: 5px;
+            border: 2px solid #bdc3c7;
+            border-radius: 5px;
+        }
+
+        /* ปุ่มกดยืนยัน/ยกเลิกใน Popup */
+        .modal-buttons { display: flex; gap: 10px; }
+        .btn-confirm { background-color: #2ecc71; color: white; border: none; padding: 12px; flex: 2; border-radius: 6px; font-weight: bold; font-size: 16px; cursor: pointer; }
+        .btn-cancel { background-color: #e74c3c; color: white; border: none; padding: 12px; flex: 1; border-radius: 6px; font-weight: bold; font-size: 16px; cursor: pointer; }
+
+        /* ปุ่มเปิดหลังบ้าน */
+        .setting-toggle { text-align: center; margin-bottom: 25px; }
+        .toggle-btn { background-color: #e67e22; color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; font-weight: bold; font-size: 15px; }
+        
+        /* โซนตั้งค่า (หลังบ้าน) */
+        .setting-box {
+            display: none;
+            background: #fff3e0;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 25px;
+            border: 1px solid #ffe0b2;
+        }
+        .manage-section { background: white; padding: 15px; border-radius: 6px; margin-bottom: 15px; border: 1px solid #e0e0e0; }
+        .form-group { display: flex; gap: 10px; margin-bottom: 15px; }
+        .form-group input, .form-group select { padding: 8px; font-size: 15px; border: 1px solid #ccc; border-radius: 4px; }
+        .add-btn { background-color: #2ecc71; color: white; border: none; padding: 8px 15px; border-radius: 4px; cursor: pointer; font-weight: bold;}
+        
+        .list-table { width: 100%; border-collapse: collapse; }
+        .list-table th, .list-table td { border: 1px solid #eee; padding: 8px; text-align: left; font-size: 14px;}
+        .list-table th { background: #f9f9f9; }
+
+        /* โซนประวัติการขาย */
+        .history-section { border-top: 2px solid #eee; padding-top: 20px; }
+        .filter-box {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            background: #e8f4f8;
+            padding: 10px 15px;
+            border-radius: 8px;
+        }
+        input[type="date"] { padding: 8px; font-size: 16px; border-radius: 5px; border: 1px solid #ccc; }
+        .summary { font-size: 18px; font-weight: bold; color: #27ae60; }
+        
+        .main-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        .main-table th, .main-table td { border: 1px solid #ddd; padding: 12px; text-align: left; }
+        .main-table th { background-color: #f2f2f2; }
+        
+        .delete-btn { background-color: #e74c3c; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; }
+        .small-text { font-size: 12px; color: #7f8c8d; display: block; margin-top: 2px; }
+
+        .new-import-badge {
+            display: inline-flex;
+            align-items: center;
+            background-color: #e8f8f5;
+            color: #1e8449;
+            font-size: 11px;
+            padding: 2px 6px;
+            border-radius: 20px;
+            font-weight: bold;
+            margin-left: 5px;
+            border: 1px solid #a3e4d7;
+        }
+        .new-import-dot { height: 8px; width: 8px; background-color: #2ecc71; border-radius: 50%; display: inline-block; margin-right: 4px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🥤 ระบบบันทึกยอดขายร้านน้ำ</h1>
+    
+    <!-- 💾 โซนปุ่มย้ายข้อมูลข้ามเครื่อง (ไม่ลบของเก่า) -->
+    <div class="sync-box">
+        <p class="sync-title">🔄 รวมข้อมูลข้ามเครื่อง (iPad ⇄ Windows) โดยรักษาเมนูและยอดขายเดิมไว้ครบถ้วน</p>
+        <div class="sync-buttons">
+            <button class="btn-export" onclick="exportDataData()">📥 Export ไฟล์ข้อมูล (.json)</button>
+            <button class="btn-import" onclick="document.getElementById('mainFileInput').click()">📤 Import ไฟล์ข้อมูล (.json)</button>
+            <input type="file" id="mainFileInput" accept=".json" style="display:none;" onchange="importDataData(event)">
+        </div>
+    </div>
+
+    <!-- โซนเมนูแยกตามหมวดหมู่ใหญ่หน้าร้าน -->
+    <div id="categoriesContainer"></div>
+
+    <!-- ปุ่มเปิดหลังบ้าน -->
+    <div class="setting-toggle">
+        <button class="toggle-btn" onclick="toggleSettingBox()">⚙️ ตั้งค่า เมนูน้ำ & ท็อปปิ้ง</button>
+    </div>
+
+    <!-- หลังบ้าน -->
+    <div class="setting-box" id="settingBox">
+        <h2>🛠️ จัดการเมนูหลังบ้าน</h2>
+        
+        <!-- เพิ่มเมนูน้ำ -->
+        <div class="manage-section">
+            <h3>🥤 เพิ่ม/แก้ไข เมนูน้ำ</h3>
+            <div class="form-group" style="flex-wrap: wrap;">
+                <select id="newMenuCategory" style="flex: 1; min-width: 150px;">
+                    <option value="1. เมนูกาแฟสด">1. เมนูกาแฟสด</option>
+                    <option value="2. เมนูมัทฉะ">2. เมนูมัทฉะ</option>
+                    <option value="3. เมนูชา/นม">3. เมนูชา/นม</option>
+                    <option value="4. เมนูนมปั่น">4. เมนูนมปั่น</option>
+                    <option value="5. เมนูเฉาก๊วย">5. เมนูเฉาก๊วย</option>
+                    <option value="6. เมนูอิตาเลียนโซดา">6. เมนูอิตาเลียนโซดา</option>
+                    <option value="7. น้ำอัดลมแก้วยักษ์โอ่ง">7. น้ำอัดลมแก้วยักษ์โอ่ง</option>
+                    <option value="8. ผลไม้สดปั่น">8. ผลไม้สดปั่น</option>
+                </select>
+                <input type="text" id="newMenuName" placeholder="ชื่อเมนู เช่น เอสเปรสโซ่" style="flex:2; min-width: 150px;">
+                <input type="number" id="newMenuPrice" placeholder="ราคา (บาท)" style="flex:1; min-width: 80px;">
+                <button class="add-btn" onclick="addMenuConfig()">เพิ่มเมนู</button>
+            </div>
+            <table class="list-table">
+                <thead><tr><th>หมวดหมู่</th><th>ชื่อเมนู</th><th>ราคา</th><th>จัดการ</th></tr></thead>
+                <tbody id="menuConfigTableBody"></tbody>
+            </table>
+        </div>
+
+        <!-- เพิ่มท็อปปิ้ง -->
+        <div class="manage-section">
+            <h3>🍬 เพิ่ม/แก้ไข ท็อปปิ้งทั่วไป</h3>
+            <div class="form-group">
+                <input type="text" id="newToppingName" placeholder="ชื่อท็อปปิ้ง เช่น ไข่มุก" style="flex:2;">
+                <input type="number" id="newToppingPrice" placeholder="ราคาเพิ่ม (บาท)" style="flex:1;">
+                <button class="add-btn" onclick="addToppingConfig()">เพิ่มท็อปปิ้ง</button>
+            </div>
+            <table class="list-table">
+                <thead><tr><th>ชื่อท็อปปิ้ง</th><th>ราคาเพิ่ม</th><th>จัดการ</th></tr></thead>
+                <tbody id="toppingConfigTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ประวัติการขาย -->
+    <div class="history-section">
+        <h2>📊 ประวัติการขาย</h2>
+        <div class="filter-box">
+            <div>
+                <label for="dateFilter">เลือกดูวันที่: </label>
+                <input type="date" id="dateFilter" onchange="renderHistory()">
+            </div>
+            <div class="summary" id="totalSummary">ยอดรวม: 0 บาท (0 แก้ว)</div>
+        </div>
+
+        <table class="main-table">
+            <thead>
+                <tr>
+                    <th>เวลา</th>
+                    <th>รายการเมนู</th>
+                    <th>จำนวน</th>
+                    <th>ราคารวม</th>
+                    <th>จัดการ</th>
+                </tr>
+            </thead>
+            <tbody id="historyTableBody"></tbody>
+        </table>
+    </div>
+</div>
+
+<!-- หน้าต่าง POPUP สั่งน้ำ -->
+<div class="modal" id="orderModal">
+    <div class="modal-content">
+        <div class="modal-header" id="modalMenuTitle">ชื่อเมนูน้ำ</div>
+        
+        <!-- ประเภทเครื่องดื่ม (เย็น/ปั่น) -->
+        <p class="modal-section-title">🧊 ประเภทเครื่องดื่ม:</p>
+        <div class="modal-list-box">
+            <label class="selection-item">
+                <input type="radio" name="modalStyleType" value="เย็น" data-price="0" checked>
+                เย็น (+0.-)
+            </label>
+            <label class="selection-item">
+                <input type="radio" name="modalStyleType" value="ปั่น" data-price="5">
+                ปั่น (+5.-)
+            </label>
+            <label class="selection-item">
+                <input type="radio" name="modalStyleType" value="ปั่น (เฉาก๊วย)" data-price="10">
+                ปั่น (เฉาก๊วย) (+10.-)
+            </label>
+        </div>
+
+        <!-- ส่วนเลือกท็อปปิ้งปกติ -->
+        <p class="modal-section-title">🍬 เลือกท็อปปิ้งเพิ่ม:</p>
+        <div class="modal-list-box" id="modalToppingContainer"></div>
+        
+        <!-- จำนวนแก้ว -->
+        <p class="modal-section-title" style="text-align: center;">🥤 จำนวนแก้ว:</p>
+        <div class="modal-qty-section">
+            <button class="qty-btn" onclick="changeModalQty(-1)">-</button>
+            <input type="number" id="modalQuantity" class="qty-input" value="1" min="1">
+            <button class="qty-btn" onclick="changeModalQty(1)">+</button>
+        </div>
+        <div class="modal-buttons">
+            <button class="btn-confirm" onclick="confirmOrder()">ตกลง (บันทึกยอด)</button>
+            <button class="btn-cancel" onclick="closeModal()">ยกเลิก</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ข้อมูลเริ่มต้นแยกตามหมวดหมู่ที่คุณกำหนด
+    const defaultMenus = {
+        "1. เมนูกาแฟสด": { "เอสเปรสโซ่": 45, "คาปูชิโน่": 45, "ลาเต้": 45, "มอคค่า": 45, "คาราเมลมัคกิอาโต้": 45, "อเมริกาโน่ น้ำผึ้ง": 45, "อเมริกาโน่มะพร้าว": 45, "อเมริกาโน่น้ำส้ม": 45, "อเมริกาโน่": 40 },
+        "2. เมนูมัทฉะ": { "มัทฉะน้ำผึ้งมะนาว": 45, "มัทฉะน้ำส้ม": 45, "มัทฉะน้ำมะพร้าว": 45, "มัทฉะลาเต้": 45, "เพียวมัทฉะ": 40, "มัทฉะคอฟฟี่": 50, "มัทฉะนมสดชาไทย": 50, "มัทฉะนมสดสตอเบอรี่": 50 },
+        "3. เมนูชา/นม": { "ชาเย็น / ชาไทย (ชาใต้แท้)": 30, "ชาเขียว": 30, "นมเผือก": 30, "นมสด": 30, "นมเย็น": 30, "โอวัลติน": 30, "โกโก้": 30, "เนส": 30, "ชาดำลิ้นจี่": 30, "ชาเขียวลิ้นจี่": 30 },
+        "4. เมนูนมปั่น": { "นมสดโอริโอ้ปั่น": 45, "นมสดสตอเบอรี่ปั่น": 40, "นมสดคาราเมลปั่น": 40 },
+        "5. เมนูเฉาก๊วย": { "เฉาก๊วยนมสด (เต็งหนึ่ง)": 40, "เฉาก๊วยชาไทย (เต็งหนึ่ง)": 40, "เฉาก๊วยชาเขียว (เต็งหนึ่ง)": 40, "เฉาก๊วยนมเย็น (เต็งหนึ่ง)": 40, "เฉาก๊วยนมเผือก (เต็งหนึ่ง)": 40 },
+        "6. เมนูอิตาเลียนโซดา": { "น้ำแดงโซดา": 30, "องุ่นโซดา": 30, "บลูฮาวาย": 30, "เสาวรสโซดา": 30, "โยเกิร์ตโซดา": 30, "ลิ้นจี่โซดา": 30, "บ๊วยโซดา": 30, "สตอเบอรี่โซดา": 30, "แอปเปิ้ลเขียวโซดา": 30, "น้ำผึ้งมะนาวโซดา": 30 },
+        "7. น้ำอัดลมแก้วยักษ์โอ่ง": { "โค้ก": 30, "น้ำแดง": 30, "น้ำส้ม": 30, "น้ำเขียว": 30, "น้ำสไปรท์": 30 },
+        "8. ผลไม้สดปั่น": { "มะพร้าวปั่น": 40 }
+    };
+
+    const defaultToppings = { 'ไข่มุก': 5, 'วุ้นมะพร้าว': 10, 'วิปครีม': 15 };
+
+    let currentMenus = JSON.parse(localStorage.getItem('drinkMenusCategorized')) || defaultMenus;
+    let currentToppings = JSON.parse(localStorage.getItem('drinkToppings')) || defaultToppings;
+
+    let tempSelectedMenu = "";
+    let tempSelectedPrice = 0;
+
+    document.getElementById('dateFilter').valueAsDate = new Date();
+    setInterval(renderHistory, 30000);
+
+    // ฟังก์ชันสร้างหน้าจอหลักแยกตามกลุ่ม
+    function renderFrontEnd() {
+        let container = document.getElementById('categoriesContainer');
+        container.innerHTML = '';
+
+        for (let catName in currentMenus) {
+            let items = currentMenus[catName];
+            if (Object.keys(items).length === 0) continue; // ข้ามถ้าหมวดหมู่นั้นไม่มีของ
+
+            let block = document.createElement('div');
+            block.className = 'category-block';
+            
+            let title = document.createElement('div');
+            title.className = 'category-title';
+            title.innerText = catName;
+            block.appendChild(title);
+
+            let grid = document.createElement('div');
+            grid.className = 'menu-grid';
+
+            for (let name in items) {
+                grid.innerHTML += `
+                    <button class="menu-btn" onclick="openOrderModal('${name}', ${items[name]})">
+                        ${name} <span>${items[name]}.-</span>
+                    </button>
+                `;
+            }
+            block.appendChild(grid);
+            container.appendChild(block);
+        }
+    }
+
+    function openOrderModal(menuName, price) {
+        tempSelectedMenu = menuName;
+        tempSelectedPrice = price;
+        document.getElementById('modalMenuTitle').innerText = `🥤 สั่งซื้อ: ${menuName} (${price}.-)`;
+        document.getElementById('modalQuantity').value = 1;
+        document.querySelector('input[name="modalStyleType"][value="เย็น"]').checked = true;
+
+        let toppingContainer = document.getElementById('modalToppingContainer');
+        toppingContainer.innerHTML = '';
+        for (let name in currentToppings) {
+            toppingContainer.innerHTML += `
+                <label class="selection-item">
+                    <input type="checkbox" class="modal-topping-cb" value="${name}" data-price="${currentToppings[name]}">
+                    ${name} (+${currentToppings[name]}.-)
+                </label>
+            `;
+        }
+        document.getElementById('orderModal').style.display = 'flex';
+    }
+
+    function closeModal() { document.getElementById('orderModal').style.display = 'none'; }
+
+    function changeModalQty(amount) {
+        let qtyInput = document.getElementById('modalQuantity');
+        let currentQty = parseInt(qtyInput.value) || 1;
+        let newQty = currentQty + amount;
+        if (newQty < 1) newQty = 1;
+        qtyInput.value = newQty;
+    }
+
+    function confirmOrder() {
+        let sales = JSON.parse(localStorage.getItem('drinkSales')) || [];
+        let quantity = parseInt(document.getElementById('modalQuantity').value) || 1;
+        
+        let styleRadio = document.querySelector('input[name="modalStyleType"]:checked');
+        let styleName = styleRadio.value;
+        let styleCost = parseInt(styleRadio.getAttribute('data-price'));
+
+        let selectedToppings = [];
+        let toppingCost = 0;
+        let checkboxes = document.querySelectorAll('.modal-topping-cb:checked');
+        
+        checkboxes.forEach(cb => {
+            selectedToppings.push(cb.value);
+            toppingCost += parseInt(cb.getAttribute('data-price'));
+        });
+
+        let totalPrice = (tempSelectedPrice + styleCost + toppingCost) * quantity;
+        let now = new Date();
+        
+        sales.push({
+            id: Date.now(),
+            date: now.toISOString().split('T')[0],
+            time: now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
+            menu: tempSelectedMenu,
+            style: styleName,
+            toppings: selectedToppings,
+            qty: quantity,
+            totalPrice: totalPrice
+        });
+
+        localStorage.setItem('drinkSales', JSON.stringify(sales));
+        closeModal();
+        renderHistory();
+    }
+
+    function toggleSettingBox() {
+        let box = document.getElementById('settingBox');
+        box.style.display = (box.style.display === 'none' || box.style.display === '') ? 'block' : 'none';
+        if(box.style.display === 'block') renderConfigTables();
+    }
+
+    function renderConfigTables() {
+        let menuTable = document.getElementById('menuConfigTableBody'); menuTable.innerHTML = '';
+        for(let cat in currentMenus) {
+            for(let name in currentMenus[cat]) {
+                menuTable.innerHTML += `<tr>
+                    <td><small>${cat}</small></td>
+                    <td><strong>${name}</strong></td>
+                    <td>${currentMenus[cat][name]} บาท</td>
+                    <td><button class="delete-btn" onclick="deleteMenuConfig('${cat}', '${name}')">ลบ</button></td>
+                </tr>`;
+            }
+        }
+        let toppingTable = document.getElementById('toppingConfigTableBody'); toppingTable.innerHTML = '';
+        for(let name in currentToppings) {
+            toppingTable.innerHTML += `<tr><td><strong>${name}</strong></td><td>+${currentToppings[name]} บาท</td><td><button class="delete-btn" onclick="deleteToppingConfig('${name}')">ลบ</button></td></tr>`;
+        }
+    }
+
+    function addMenuConfig() {
+        let cat = document.getElementById('newMenuCategory').value;
+        let name = document.getElementById('newMenuName').value.trim();
+        let price = parseInt(document.getElementById('newMenuPrice').value);
+        if(!name || isNaN(price)) return alert('กรุณากรอกข้อมูลให้ครบ');
+        
+        if(!currentMenus[cat]) currentMenus[cat] = {};
+        currentMenus[cat][name] = price;
+        
+        localStorage.setItem('drinkMenusCategorized', JSON.stringify(currentMenus));
+        document.getElementById('newMenuName').value = ''; document.getElementById('newMenuPrice').value = '';
+        renderFrontEnd(); renderConfigTables();
+    }
+
+    function deleteMenuConfig(cat, name) {
+        if(confirm(`ลบ ${name} จากหมวดหมู่ ${cat}?`)) { 
+            delete currentMenus[cat][name]; 
+            localStorage.setItem('drinkMenusCategorized', JSON.stringify(currentMenus)); 
+            renderFrontEnd(); renderConfigTables(); 
+        }
+    }
+
+    function addToppingConfig() {
+        let name = document.getElementById('newToppingName').value.trim();
+        let price = parseInt(document.getElementById('newToppingPrice').value);
+        if(!name || isNaN(price)) return alert('กรุณากรอกข้อมูลให้ครบ');
+        currentToppings[name] = price;
+        localStorage.setItem('drinkToppings', JSON.stringify(currentToppings));
+        document.getElementById('newToppingName').value = ''; document.getElementById('newToppingPrice').value = '';
+        renderFrontEnd(); renderConfigTables();
+    }
+
+    function deleteToppingConfig(name) {
+        if(confirm(`ลบ ${name}?`)) { delete currentToppings[name]; localStorage.setItem('drinkToppings', JSON.stringify(currentToppings)); renderFrontEnd(); renderConfigTables(); }
+    }
+
+    function renderHistory() {
+        let sales = JSON.parse(localStorage.getItem('drinkSales')) || [];
+        let selectedDate = document.getElementById('dateFilter').value;
+        let tableBody = document.getElementById('historyTableBody');
+        tableBody.innerHTML = ''; let totalCash = 0; let totalCups = 0;
+
+        let nowTime = Date.now();
+        sales.sort((a, b) => b.id - a.id);
+
+        sales.filter(sale => sale.date === selectedDate).forEach(sale => {
+            totalCash += sale.totalPrice; totalCups += sale.qty;
+            
+            let itemStyleText = sale.style ? `[${sale.style}]` : '[เย็น]';
+            let toppingText = sale.toppings && sale.toppings.length > 0 ? `, เพิ่ม: ${sale.toppings.join(', ')}` : '';
+            let fullDetail = `<span class="small-text">🥤 ประเภท: ${itemStyleText}${toppingText}</span>`;
+            
+            let badgeHtml = '';
+            if (sale.importedAt) {
+                let minutesPassed = (nowTime - sale.importedAt) / (1000 * 60);
+                if (minutesPassed < 30) {
+                    badgeHtml = `<span class="new-import-badge"><span class="new-import-dot"></span>! ใหม่</span>`;
+                }
+            }
+
+            tableBody.innerHTML += `<tr>
+                <td>${sale.time} น. ${badgeHtml}</td><td><strong>${sale.menu}</strong> ${fullDetail}</td><td>${sale.qty} แก้ว</td><td>${sale.totalPrice} บาท</td>
+                <td><button class="delete-btn" onclick="deleteSale(${sale.id})">ลบ</button></td>
+            </tr>`;
+        });
+        document.getElementById('totalSummary').innerText = `ยอดรวม: ${totalCash} บาท (${totalCups} แก้ว)`;
+    }
+
+    function deleteSale(id) {
+        if(confirm('ลบรายการนี้?')) {
+            let sales = JSON.parse(localStorage.getItem('drinkSales')) || [];
+            sales = sales.filter(sale => sale.id !== id);
+            localStorage.setItem('drinkSales', JSON.stringify(sales));
+            renderHistory();
+        }
+    }
+
+    function exportDataData() {
+        let backupData = {
+            drinkMenusCategorized: localStorage.getItem('drinkMenusCategorized'),
+            drinkToppings: localStorage.getItem('drinkToppings'),
+            drinkSales: localStorage.getItem('drinkSales')
+        };
+        let dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(backupData));
+        let dl = document.createElement('a');
+        let today = new Date().toISOString().split('T')[0];
+        dl.setAttribute("href", dataStr); 
+        dl.setAttribute("download", `ข้อมูลร้านน้ำแยกหมวดหมู่_${today}.json`);
+        dl.click();
+    }
+
+    function importDataData(event) {
+        let file = event.target.files[0]; if (!file) return;
+        let reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                let incomingData = JSON.parse(e.target.result);
+                let importTimestamp = Date.now(); 
+
+                // 1. รวมยอดขายแบบสะสม
+                let currentSales = JSON.parse(localStorage.getItem('drinkSales')) || [];
+                let incomingSales = incomingData.drinkSales ? JSON.parse(incomingData.drinkSales) : [];
+                let addSalesCount = 0;
+
+                incomingSales.forEach(inSale => {
+                    let isDuplicate = currentSales.some(curSale => curSale.id === inSale.id);
+                    if (!isDuplicate) {
+                        inSale.importedAt = importTimestamp; 
+                        currentSales.push(inSale);
+                        addSalesCount++;
+                    }
+                });
+                localStorage.setItem('drinkSales', JSON.stringify(currentSales));
+
+                // 2. รวมเมนูแบบแยกหมวดหมู่สะสม (ไม่ลบของเก่า)
+                let incomingMenus = incomingData.drinkMenusCategorized ? JSON.parse(incomingData.drinkMenusCategorized) : {};
+                for (let catName in incomingMenus) {
+                    if (!currentMenus[catName]) currentMenus[catName] = {};
+                    for (let menuName in incomingMenus[catName]) {
+                        if (!currentMenus[catName].hasOwnProperty(menuName)) {
+                            currentMenus[catName][menuName] = incomingMenus[catName][menuName];
+                        }
+                    }
+                }
+                localStorage.setItem('drinkMenusCategorized', JSON.stringify(currentMenus));
+
+                // 3. รวมท็อปปิ้งสะสม
+                let incomingToppings = incomingData.drinkToppings ? JSON.parse(incomingData.drinkToppings) : {};
+                for (let toppingName in incomingToppings) {
+                    if (!currentToppings.hasOwnProperty(toppingName)) {
+                        currentToppings[toppingName] = incomingToppings[toppingName];
+                    }
+                }
+                localStorage.setItem('drinkToppings', JSON.stringify(currentToppings));
+                
+                renderFrontEnd();
+                renderHistory();
+                if(document.getElementById('settingBox').style.display === 'block') renderConfigTables();
+                
+                alert(`🔄 รวมข้อมูลสำเร็จ!\n- เพิ่มยอดขายใหม่เข้ามา ${addSalesCount} รายการ\n- รวมหมวดหมู่เมนูเดิมและเมนูใหม่เข้ากันโดยไม่ลบข้อมูลเก่าเรียบร้อยครับ`);
+                
+            } catch (err) { alert("ไฟล์ไม่ถูกต้อง กรุณาเลือกไฟล์ .json ที่ถูกต้อง"); }
+        };
+        reader.readAsText(file);
+        event.target.value = ''; 
+    }
+
+    // เปิดทำงานครั้งแรก
+    renderFrontEnd();
+    renderHistory();
+</script>
+</body>
+</html>
